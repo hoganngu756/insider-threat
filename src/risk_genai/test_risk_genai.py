@@ -127,12 +127,12 @@ class Person3Tests(unittest.TestCase):
 
     def test_groq_fake_response_format(self):
         row=self.incidents.loc[self.incidents.employee_id == "E006"].iloc[0]
-        answer={"scenario_code":"file_transfer", "recommended_actions":"Review transfer logs and verify authorization."}
+        answer={"scenario_code":"file_transfer", "recommended_steps":"Review transfer logs and verify authorization."}
         report=groq_report(row,fake_client(answer))
         self.assertEqual(report["method"],"groq")
         self.assertIn("Hogan",report["summary"])
-        self.assertIn("usb_exfiltration",report["key_evidence"])
-        self.assertIn("bulk_download",report["key_evidence"])
+        self.assertIn("usb_exfiltration",report["evidence"])
+        self.assertIn("bulk_download",report["evidence"])
 
 
 if __name__ == "__main__":

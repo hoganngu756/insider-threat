@@ -95,17 +95,10 @@ def load_ml_data(filename):
     df["anomaly_flag"] = flags.isin(["true", "1"])
     return df
 
+def prepare_rule_flags(flags):
+    flags = flags.copy()
 
-def load_rule_flags(filename):
-    """Read Hogan's employee-day rules (one row per triggered rule).
-
-    Expected columns: employee_id, timestamp, rule_name, severity.
-    Optional 'flagged' column can mark inactive rows as False.
-    Hogan's flag generator uses these four required fields. Extra columns are accepted.
-    """
-    flags = pd.read_csv(filename)
-
-    # A completely empty CSV with headers is valid (no triggered rules).
+        # A completely empty CSV with headers is valid (no triggered rules).
     required = ["employee_id", "timestamp", "rule_name", "severity"]
     missing = [name for name in required if name not in flags.columns]
     if missing:
@@ -159,12 +152,21 @@ def load_rule_flags(filename):
     return grouped.drop(columns=["max_rule_rank"])
 
 
+def load_rule_flags(filename):
+    """Read Hogan's employee-day rules (one row per triggered rule).
+
+    Expected columns: employee_id, timestamp, rule_name, severity.
+    Optional 'flagged' column can mark inactive rows as False.
+    Hogan's flag generator uses these four required fields. Extra columns are accepted.
+    """
+    flags = pd.read_csv(filename)
+    return prepare_rule_flags(flags)
+
+
 
 def combine_rule_flags(scored, rule_flags):
     """Apply detection-rule severities without dropping ML employee-days."""
-
     scored = scored.copy()
-
     if rule_flags is None or rule_flags.empty:
         scored["heuristic_score"] = scored["risk_score"]
         scored["rule_flags"] = ""
@@ -172,100 +174,39 @@ def combine_rule_flags(scored, rule_flags):
         scored["has_rule_flag"] = False
         return scored
 
-    rule_flags = rule_flags.copy()
-
-    # Normalize timestamps so both DataFrames use calendar dates.
-    scored["_date"] = pd.to_datetime(
-        scored["timestamp"], errors="coerce"
-    ).dt.normalize()
-
-    rule_flags["_date"] = pd.to_datetime(
-        rule_flags["timestamp"], errors="coerce"
-    ).dt.normalize()
-
-    # Check that every rule-flag employee-day exists in the ML output.
+    # An unmatched flagged day is a data contract problem. Never silently drop it.
     matching = rule_flags.merge(
-        scored[["employee_id", "_date"]].drop_duplicates(),
-        on=["employee_id", "_date"],
-        how="left",
-        indicator=True,
+        scored[["employee_id", "timestamp"]],
+        on=["employee_id", "timestamp"], how="left", indicator=True,
     )
-
     unmatched = matching[matching["_merge"] == "left_only"]
-
     if not unmatched.empty:
-        examples = unmatched[
-            ["employee_id", "timestamp"]
-        ].head(5).to_dict("records")
+        examples = unmatched[["employee_id", "timestamp"]].head(5).to_dict("records")
+        raise ValueError(f"Rule-flag employee-days missing from ML output: {examples}")
 
-        raise ValueError(
-            f"Rule-flag employee-days missing from ML output: {examples}"
-        )
-
-    # Aggregate multiple rule flags into one row per employee-day.
-    daily_rules = (
-        rule_flags.groupby(["employee_id", "_date"])
-        .agg(
-            rule_flags=("rule_name", lambda values: "; ".join(sorted(set(values.dropna())))),
-            rule_severity=("severity", lambda values: max(
-                values,
-                key=lambda value: {"Low": 1, "Medium": 2, "High": 3}.get(value, 0),
-                default=""
-            )),
-            has_rule_flag=("rule_name", "size"),
-        )
-        .reset_index()
-    )
-
-    daily_rules["has_rule_flag"] = daily_rules["has_rule_flag"] > 0
-
-    # Merge one aggregated rule record into each ML employee-day.
-    scored = scored.merge(
-        daily_rules,
-        on=["employee_id", "_date"],
-        how="left",
-        validate="one_to_one",
-    )
-
+    scored = scored.merge(rule_flags, on=["employee_id", "timestamp"], how="left", validate="one_to_one")
     scored["rule_flags"] = scored["rule_flags"].fillna("")
     scored["rule_severity"] = scored["rule_severity"].fillna("")
-    scored["has_rule_flag"] = scored["has_rule_flag"].fillna(False).astype(bool)
-
-    # Preserve the original heuristic score.
+    scored["has_rule_flag"] = scored["has_rule_flag"].map(
+        lambda value: False if pd.isna(value) else bool(value)
+    )
     scored["heuristic_score"] = scored["risk_score"]
 
-    # Apply minimum scores based on rule severity.
+    # Minimum numeric score corresponding to Hogan's categorical severity.
     severity_floor = {"": 0, "Low": 0, "Medium": 40, "High": 70}
-
     scored["risk_score"] = scored.apply(
-        lambda row: max(
-            int(row["heuristic_score"]),
-            severity_floor.get(row["rule_severity"], 0),
-        ),
-        axis=1,
+        lambda row: max(int(row["heuristic_score"]), severity_floor[row["rule_severity"]]), axis=1
     )
-
     scored["severity"] = scored["risk_score"].apply(
-        lambda points: (
-            "High" if points >= 70
-            else "Medium" if points >= 40
-            else "Low"
-        )
+        lambda points: "High" if points >= 70 else "Medium" if points >= 40 else "Low"
     )
 
-    # Include rule detections in the combined triggered_rules field.
+    # Show both source types to your teammates and the dashboard.
     for index, row in scored.iterrows():
         if row["rule_flags"]:
             rule_text = "Hogan rules: " + row["rule_flags"]
             old = row["triggered_rules"]
-
-            scored.at[index, "triggered_rules"] = (
-                old + "; " + rule_text if old else rule_text
-            )
-
-    # Remove temporary matching column.
-    scored = scored.drop(columns=["_date"])
-
+            scored.at[index, "triggered_rules"] = (old + "; " + rule_text) if old else rule_text
     return scored
 
 
