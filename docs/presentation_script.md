@@ -5,9 +5,9 @@ Voice-over script for the recorded presentation. It runs about 1,280 words, roug
 | Speaker | Slides | Time (min) |
 | --- | --- | --- |
 | Hogan | 1 to 4 | 1.8 |
-| Alec | 5 to 7 | 2.2 |
+| Alec | 5 to 7 | 2.3 |
 | Sheheryar | 8 to 10 | 2.4 |
-| Saul | 11 to 13 | 2.5 |
+| Saul | 11 to 13 | 2.4 |
 
 ## Hogan (slides 1 to 4)
 
@@ -59,7 +59,7 @@ For every incident, a generative AI model writes an investigation report. It use
 
 ### Slide 11. Storage and Dashboard
 
-My role was storage, the pipeline and the dashboard. The whole project runs with one command, python main.py. It runs each stage in order and stores the results in a SQLite database, one table per stage, all linked by employee ID and date. If any stage fails, the rest of the pipeline keeps going. That really helped, since we were all building our parts at the same time. On top of the tables, I created views that get imported into Power BI. The dashboard shows 157 incidents (11 High, 85 Medium and 61 Low). Credential stuffing generates most of them. Kofi Lee has the highest overall risk score, which lines up with the slow data theft scenario. The table at the bottom is ordered by risk, so an analyst can start at the top.
+The whole project runs with one command, python main.py. It runs each stage in order and stores the results in a SQLite database, one table per stage, all linked by employee ID and date. If any stage fails, the rest of the pipeline keeps going. That really helped, since we were all building our parts at the same time. On top of the tables, there are views that get imported into Power BI. The dashboard shows 157 incidents (11 High, 85 Medium and 61 Low). Credential stuffing generates most of them. Kofi Lee has the highest overall risk score, which lines up with the slow data theft scenario. The table at the bottom is ordered by risk, so an analyst can start at the top.
 
 ### Slide 12. Results
 
