@@ -44,12 +44,18 @@ def build_incidents(rule_flags, ml_scores):
 
 def build_investigations(incidents):
     """Placeholder text in the agreed columns, clearly marked so it is never mistaken for LLM output."""
+    if "date" in incidents.columns:
+        dates = incidents["date"].astype(str)
+    else:
+        dates = pd.to_datetime(
+        incidents["timestamp"]
+    ).dt.strftime("%Y-%m-%d")
     if incidents.empty:
         return pd.DataFrame(columns=SCHEMA["ai_investigations"])
     return pd.DataFrame({
         "incident_id": incidents["incident_id"],
         "summary": "PLACEHOLDER: " + incidents["severity"] + " risk for " + incidents["employee_id"]
-                   + " on " + incidents["date"] + " (" + incidents["triggered_rules"] + ")",
+                   + " on " + dates + " (" + incidents["triggered_rules"] + ")",
         "evidence": "PLACEHOLDER: triggered " + incidents["triggered_rules"],
         "recommended_steps": "PLACEHOLDER: review this employee's logins and file transfers for the day",
     })
