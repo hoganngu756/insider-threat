@@ -39,7 +39,7 @@ We created six attack scenarios. Four were by someone outside the organization. 
 
 ### Slide 7. Rule-Based Detection
 
-The first layer has six rules, and each one has a specific trigger. For example, brute force fires after 10 or more failed logins in 30 minutes. Impossible travel fires when two logins would need a speed over 900 kilometers per hour. All six rules raised 111 flags, but 79 of them came from the one credential stuffing attack, which hit 79 different accounts. So the chart shows how many accounts an attack affected, not how often attacks happen. Rules are easy to explain, but they only catch the patterns we thought of in advance. That's why we added ML.
+The first layer has six rules, and each one has a specific trigger. For example, brute force fires after 10 or more failed logins in 30 minutes. Impossible travel fires when two logins would need a speed over 900 kilometers per hour to be executed within an hour. All six rules raised 111 flags, but 79 of them came from the one credential stuffing attack, which hit 79 different accounts. So the chart shows how many accounts an attack affected, not how often attacks happen. Rules are easy to explain, but they only catch the patterns we thought of in advance. That's why we added ML.
 
 ## Sheheryar (slides 8 to 10)
 
