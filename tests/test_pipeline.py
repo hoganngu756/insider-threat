@@ -22,17 +22,37 @@ def paths(tmp_path):
             "powerbi_dir": str(tmp_path / "powerbi"), "log": lambda _: None}
 
 
-def ml_output(logins, files):
-    return pd.DataFrame({"employee_id": ["a.a", "b.b"], "timestamp": pd.to_datetime(["2026-09-01", "2026-09-02"]),
-                         "anomaly_score": [0.7, 0.4], "anomaly_flag": [True, False]})
 
+def ml_output(logins, files):
+    return pd.DataFrame({
+        "employee_id": ["a.a", "b.b"],
+        "timestamp": pd.to_datetime(["2026-09-01", "2026-09-02"]),
+        "anomaly_score": [0.7, 0.4],
+        "anomaly_flag": [True, False],
+
+        "total_logins": [1, 1],
+        "failed_logins": [0, 1],
+        "off_hours_logins": [0, 0],
+        "unique_devices": [1, 1],
+        "unique_countries": [1, 1],
+        "file_uploads": [0, 0],
+        "file_downloads": [1, 0],
+        "bytes_uploaded": [0, 0],
+        "bytes_downloaded": [100, 0],
+        "external_transfers": [0, 0],
+        "bytes_external": [0, 0],
+        "off_hours_file_events": [0, 0]
+    })
 
 def statuses(results):
     return {r.name: r.status for r in results}
 
 
 def test_runs_end_to_end_with_ml_and_no_risk_module(paths, monkeypatch):
+    def missing_risk_module(rule_flags, ml_scores):
+        raise pipeline.Skip("src/risk.py not found")
     monkeypatch.setattr(pipeline, "_run_ml", ml_output)
+    monkeypatch.setattr(pipeline, "_run_incidents", missing_risk_module)
     results = pipeline.run(**paths)
     assert statuses(results) == {"load": "ok", "rules": "ok", "ml": "ok", "incidents": "skipped",
                                  "investigations": "skipped", "store": "ok", "powerbi": "ok"}
@@ -77,12 +97,25 @@ def test_real_risk_and_ai_stages_are_used_and_handed_off(paths, monkeypatch):
     assert store.read("v_incident_detail", paths["db"]).loc[0, "summary"] == "s"
 
 
-def test_placeholders_fill_the_database_but_not_the_handoff_files(paths, monkeypatch):
+def test_placeholders_fill_the_database_but_not_the_handoff_files(
+    paths, monkeypatch
+):
     monkeypatch.setattr(pipeline, "_run_ml", ml_output)
+
+    def missing_risk_module(rule_flags, ml_scores):
+        raise pipeline.Skip("src/risk.py not found")
+
+    monkeypatch.setattr(
+        pipeline, "_run_incidents", missing_risk_module
+    )
+
     results = pipeline.run(**paths, use_placeholders=True)
+
     assert statuses(results)["incidents"] == "placeholder"
     assert statuses(results)["investigations"] == "placeholder"
+
     assert "incidents.csv" not in os.listdir(paths["processed_dir"])
+
     detail = store.read("v_incident_detail", paths["db"])
     assert detail["summary"].str.startswith("PLACEHOLDER").all()
     assert len(detail) == 1
@@ -98,7 +131,7 @@ def test_contract_skips_until_the_code_exists():
 
 def test_main_exit_code_reflects_failed_stages(paths, monkeypatch):
     args = ["--data", paths["data"], "--db", paths["db"], "--processed-dir", paths["processed_dir"],
-            "--powerbi-dir", paths["powerbi_dir"]]
+            "--powerbi-dir", paths["powerbi_dir"], "--skip-llm"]
     monkeypatch.setattr(pipeline, "_run_ml", ml_output)
     assert main.main(args) == 0
     monkeypatch.setattr(pipeline, "_run_ml", lambda logins, files: 1 / 0)
