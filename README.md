@@ -16,9 +16,33 @@ AI-powered security analytics on synthetic employee logs. Detects brute-force lo
 
 Stages 1 and 2 must succeed. Stages 3 to 5 are optional: if a stage's code isn't in the repo yet it shows as `skipped`, and if it crashes it shows as `failed` while the rest still runs. The run ends with a status table and exits 1 if any stage failed.
 
+## Groq API Configuration
+
+The AI investigation component uses the Groq API to generate live investigation reports.
+
+To enable live AI-generated reports:
+
+Create an API key through the Groq Console.
+
+Create a .env file in the project root.
+
+Add your API key to .env:
+
+GROQ_API_KEY=your_groq_api_key_here
+
+Ensure .env is included in .gitignore to prevent exposing API credentials.
+
+Important: A valid GROQ_API_KEY is required unless the pipeline is run with --skip-llm.
+
+When --skip-llm is used, the system generates template-based investigation reports instead of making live Groq API requests.
+
+The number of new Groq reports generated per run is controlled by MAX_REAL_AI_REPORTS in /insider-threat/src/risk_genai/Risk_genAI.py. The current value is 5 reports per iteration. Previously generated Groq reports may be reused through the investigation report caching mechanism. 
+
 ## Run
 
-`data/mock_data.csv` is gitignored. Get it from the team and put it in `data/`.
+`data/mock_data.csv` is gitignored. Get it from the team and put it in `data/` or use a similar file with schema (ts, user, evt, dev, src_ip, city, country, outcome, obj, action, size, dest, notes) added in 'data/'
+
+If real GROQ AI investigations are needed, make sure GROQ_API_KEY is in your .env file located at the project root. SEE Groq API Configuration. 
 
 ```
 pip install -r requirements.txt

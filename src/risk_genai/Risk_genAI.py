@@ -19,7 +19,7 @@ INPUT_FILE = "ml_output.csv"  # Change to ML output path for team integration
 RULE_FLAGS_FILE = "rule_flags.csv"  # For real team data use ../../data/processed/rule_flags.csv
 AI_MODE = "groq"                       # "groq" for live AI; "template" for offline testing
 MODEL = "openai/gpt-oss-20b"
-MAX_REAL_AI_REPORTS = 5                # New live reports PER RUN; None = all incidents
+MAX_REAL_AI_REPORTS = 5              # New live reports PER RUN; None = all incidents
 AI_REQUEST_DELAY_SECONDS = 12           # Space API requests to avoid 8K tokens/min limit
 MAX_RATE_LIMIT_RETRIES = 1              # Retry once after a 429, then use a template
 OUTPUT_FOLDER = "outputs"
